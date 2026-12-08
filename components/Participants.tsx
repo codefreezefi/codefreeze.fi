@@ -13,18 +13,36 @@ type Profile = {
 	pronouns?: string
 }
 
+type PublicProfilesResponse =
+	| Profile[]
+	| {
+			profiles: Profile[]
+			nonPublicRegistrations: number
+	  }
+
 const PARTICIPANTS_URL =
 	'https://ruj56hpsooydu4jmctx5u7gdra0mbszw.lambda-url.eu-north-1.on.aws/?codefreeze=2027'
 
 export const Participants = (): preact.JSX.Element => {
 	const [profiles, setProfiles] = useState<Profile[]>([])
+	const [nonPublicRegistrations, setNonPublicRegistrations] = useState(0)
 
 	useEffect(() => {
 		void (async (): Promise<void> => {
 			try {
 				const res = await fetch(PARTICIPANTS_URL)
-				const participants = (await res.json()) as Profile[]
-				setProfiles(participants.sort((a, b) => a.name.localeCompare(b.name)))
+				const response = (await res.json()) as PublicProfilesResponse
+				// The API used to respond with a plain array of profiles.
+				// The count of registrations without a public profile is only
+				// available in the newer response format.
+				if (Array.isArray(response)) {
+					setProfiles(response.sort((a, b) => a.name.localeCompare(b.name)))
+				} else {
+					setProfiles(
+						[...response.profiles].sort((a, b) => a.name.localeCompare(b.name)),
+					)
+					setNonPublicRegistrations(response.nonPublicRegistrations)
+				}
 			} catch (error: unknown) {
 				console.error(error)
 			}
@@ -36,6 +54,9 @@ export const Participants = (): preact.JSX.Element => {
 			{profiles.map((profile) => (
 				<Participant key={profile.name} profile={profile} />
 			))}
+			{nonPublicRegistrations > 0 && (
+				<NonPublicRegistrations count={nonPublicRegistrations} />
+			)}
 		</section>
 	)
 }
@@ -93,6 +114,30 @@ const Participant = ({ profile }: { profile: Profile }): preact.JSX.Element => (
 				/>
 			)}
 		</nav>
+	</div>
+)
+
+const NonPublicRegistrations = ({
+	count,
+}: {
+	count: number
+}): preact.JSX.Element => (
+	<div class="participant">
+		<span
+			class="hidden-avatar"
+			role="img"
+			aria-label={`${count} participants without a public profile`}
+		>
+			<i class="fas fa-user"></i>
+			<span class="count">+{count}</span>
+		</span>
+		<h3>
+			+{count} more
+			<small>
+				<br />
+				without a public profile
+			</small>
+		</h3>
 	</div>
 )
 
