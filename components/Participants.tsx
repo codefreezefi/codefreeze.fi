@@ -23,9 +23,14 @@ type PublicProfilesResponse =
 const PARTICIPANTS_URL =
 	'https://ruj56hpsooydu4jmctx5u7gdra0mbszw.lambda-url.eu-north-1.on.aws/?codefreeze=2027'
 
-export const Participants = (): preact.JSX.Element => {
+export const Participants = ({
+	children,
+}: {
+	children?: ComponentChildren
+}): preact.JSX.Element => {
 	const [profiles, setProfiles] = useState<Profile[]>([])
 	const [nonPublicRegistrations, setNonPublicRegistrations] = useState(0)
+	const [total, setTotal] = useState<number | null>(null)
 
 	useEffect(() => {
 		void (async (): Promise<void> => {
@@ -37,11 +42,13 @@ export const Participants = (): preact.JSX.Element => {
 				// available in the newer response format.
 				if (Array.isArray(response)) {
 					setProfiles(response.sort((a, b) => a.name.localeCompare(b.name)))
+					setTotal(response.length)
 				} else {
 					setProfiles(
 						[...response.profiles].sort((a, b) => a.name.localeCompare(b.name)),
 					)
 					setNonPublicRegistrations(response.nonPublicRegistrations)
+					setTotal(response.profiles.length + response.nonPublicRegistrations)
 				}
 			} catch (error: unknown) {
 				console.error(error)
@@ -50,14 +57,20 @@ export const Participants = (): preact.JSX.Element => {
 	}, [])
 
 	return (
-		<section id="participants-container" class="participants">
-			{profiles.map((profile) => (
-				<Participant key={profile.name} profile={profile} />
-			))}
-			{nonPublicRegistrations > 0 && (
-				<NonPublicRegistrations count={nonPublicRegistrations} />
-			)}
-		</section>
+		<>
+			<h2 id="participants">
+				Participants{total !== null ? `: ${total}` : ''}
+			</h2>
+			{children}
+			<section id="participants-container" class="participants">
+				{profiles.map((profile) => (
+					<Participant key={profile.name} profile={profile} />
+				))}
+				{nonPublicRegistrations > 0 && (
+					<NonPublicRegistrations count={nonPublicRegistrations} />
+				)}
+			</section>
+		</>
 	)
 }
 
